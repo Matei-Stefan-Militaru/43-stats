@@ -1,20 +1,12 @@
 import type { AppConfig } from "../config/env.ts";
 import { FtApiError } from "./errors.ts";
-import { FT_API_URL, ftRequest, type RequestDeps } from "./request.ts";
+import { ftRequest, type RequestDeps } from "./request.ts";
 
-export function redirectUri(config: AppConfig): string {
-  return `${config.appUrl}/api/auth/callback`;
-}
-
+/** La URL configurada más un `state` distinto cada vez, contra inicios de sesión falsificados. */
 export function authorizeUrl(config: AppConfig, state: string): string {
-  const url = new URL("/oauth/authorize", FT_API_URL);
-  url.search = new URLSearchParams({
-    client_id: config.clientId,
-    redirect_uri: redirectUri(config),
-    response_type: "code",
-    scope: "public",
-    state,
-  }).toString();
+  const url = new URL(config.authorizeUrl);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("state", state);
   return url.href;
 }
 
@@ -28,7 +20,7 @@ export async function exchangeCode(
     client_id: config.clientId,
     client_secret: config.clientSecret,
     code,
-    redirect_uri: redirectUri(config),
+    redirect_uri: config.redirectUri,
   });
   const token = (await ftRequest("/oauth/token", { method: "POST", body }, deps)) as {
     access_token?: unknown;
